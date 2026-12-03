@@ -580,25 +580,31 @@ app.get('/api/usuario_por_celular/:celular', async (req, res) => {
     }
 });
 
-app.post('/api/restablecer_password_directo', exigirSesionAdmin, async (req, res) => {
+app.post('/api/restablecer_password_directo', async (req, res) => {
     const { ci, correo, nuevaPassword } = req.body;
     try {
-        let tabla = null;
-        if ((await db.query('SELECT * FROM administradores WHERE ci = $1 AND correo = $2', [ci, correo])).rows.length > 0) tabla = 'administradores';
-        else if ((await db.query('SELECT * FROM expositores WHERE ci = $1 AND correo = $2', [ci, correo])).rows.length > 0) tabla = 'expositores';
-        else if ((await db.query('SELECT * FROM tribunales WHERE usuario_tribunal = $1 AND correo = $2', [ci, correo])).rows.length > 0) tabla = 'tribunales';
+        const ciLimpio = String(ci || '').trim();
+        const correoLimpio = String(correo || '').trim().toLowerCase();
 
-        if (!tabla) return res.status(404).json({ error: "⛔ Datos incorrectos." });
+        let tabla = null;
+        if ((await db.query('SELECT 1 FROM administradores WHERE ci = $1 AND LOWER(correo) = $2', [ciLimpio, correoLimpio])).rows.length > 0) tabla = 'administradores';
+        else if ((await db.query('SELECT 1 FROM expositores WHERE ci = $1 AND LOWER(correo) = $2', [ciLimpio, correoLimpio])).rows.length > 0) tabla = 'expositores';
+        else if ((await db.query('SELECT 1 FROM tribunales WHERE usuario_tribunal = $1 AND LOWER(correo) = $2', [ciLimpio, correoLimpio])).rows.length > 0) tabla = 'tribunales';
+
+        if (!tabla) return res.status(404).json({ error: "⛔ Datos incorrectos. Verifique su CI/Usuario y correo registrado." });
 
         const salt = await bcrypt.genSalt(10);
         const hash = await bcrypt.hash(nuevaPassword, salt);
 
-        if (tabla === 'administradores') await db.query('UPDATE administradores SET contrasena = $1 WHERE ci = $2', [hash, ci]);
-        if (tabla === 'expositores') await db.query('UPDATE expositores SET contrasena = $1 WHERE ci = $2', [hash, ci]);
-        if (tabla === 'tribunales') await db.query('UPDATE tribunales SET contrasena = $1 WHERE usuario_tribunal = $2', [hash, ci]);
+        if (tabla === 'administradores') await db.query('UPDATE administradores SET contrasena = $1 WHERE ci = $2', [hash, ciLimpio]);
+        if (tabla === 'expositores') await db.query('UPDATE expositores SET contrasena = $1 WHERE ci = $2', [hash, ciLimpio]);
+        if (tabla === 'tribunales') await db.query('UPDATE tribunales SET contrasena = $1 WHERE usuario_tribunal = $2', [hash, ciLimpio]);
 
-        res.json({ mensaje: "Contraseña actualizada." });
-    } catch (error) { res.status(500).json({ error: "Error al cambiar la contraseña." }); }
+        res.json({ mensaje: "Contraseña actualizada correctamente." });
+    } catch (error) {
+        console.error("Error en /api/restablecer_password_directo:", error);
+        res.status(500).json({ error: "Error al cambiar la contraseña." });
+    }
 });
 
 app.post('/api/administradores', exigirSesionAdmin, async (req, res) => {

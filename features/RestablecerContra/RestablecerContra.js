@@ -6,8 +6,7 @@
 window.recuperarContrasena = async function(e) {
     e.preventDefault();
     const btn = e.target.querySelector('button[type="submit"]');
-    
-    // Obtenemos los 3 datos del formulario
+
     const ciInput = document.getElementById('recoverCI').value.trim();
     const emailInput = document.getElementById('recoverEmail').value.trim();
     const newPassInput = document.getElementById('recoverNewPass').value.trim();
@@ -27,37 +26,38 @@ window.recuperarContrasena = async function(e) {
     btn.disabled = true;
 
     try {
-        // Enviamos la petición directa a PostgreSQL
         const res = await fetch('/api/restablecer_password_directo', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-                ci: ciInput, 
-                correo: emailInput, 
-                nuevaPassword: newPassInput 
+            body: JSON.stringify({
+                ci: ciInput,
+                correo: emailInput,
+                nuevaPassword: newPassInput
             })
         });
 
-        const data = await res.json();
+        const textoRespuesta = await res.text();
+        let data = {};
+        try {
+            data = JSON.parse(textoRespuesta);
+        } catch (_) {
+            data = { error: textoRespuesta || "Error al procesar la solicitud." };
+        }
 
         if (!res.ok) {
             throw new Error(data.error || "Error al procesar la solicitud.");
         }
 
-        // Si todo sale bien
-        alert(` ¡ÉXITO!\n\n${data.mensaje}\nYa puedes iniciar sesión con tu nueva contraseña.`);
-        
-        // Limpiamos los campos
+        alert(`✅ ¡ÉXITO!\n\n${data.mensaje}\nYa puedes iniciar sesión con tu nueva contraseña.`);
+
         document.getElementById('recoverCI').value = '';
         document.getElementById('recoverEmail').value = '';
         document.getElementById('recoverNewPass').value = '';
-        
-        // Volvemos a la pantalla principal animada
+
         const eventMock = { preventDefault: () => {} };
-        if(typeof window.toggleAuthMode === 'function') {
+        if (typeof window.toggleAuthMode === 'function') {
             window.toggleAuthMode(eventMock, 'login');
         }
-
     } catch (error) {
         alert("❌ " + error.message);
     } finally {
